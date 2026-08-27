@@ -4,7 +4,7 @@ struct MapDashboardView: View {
     @EnvironmentObject private var repository: LocationRepository
     @EnvironmentObject private var simulation: LocationSimulationService
     @StateObject private var search = LocationSearch()
-    @State private var amapStyle: AMapMapStyle = .standard
+    @State private var mapStyle: MapDisplayStyle = .standard
     @State private var mapSource: MapSource = .amap
     @State private var mapError: String?
     @State private var mapReloadToken = 0
@@ -57,7 +57,7 @@ struct MapDashboardView: View {
         .onAppear(perform: syncCoordinateFields)
         .onChange(of: repository.selectedCoordinate) { _ in syncCoordinateFields() }
         .onChange(of: mapSource) { _ in mapError = nil }
-        .onChange(of: amapStyle) { _ in mapError = nil }
+        .onChange(of: mapStyle) { _ in mapError = nil }
         .alert("收藏地点", isPresented: $showFavoriteName) {
             TextField("名称", text: $favoriteName)
             Button("保存") { repository.addFavorite(title: favoriteName) }
@@ -73,18 +73,22 @@ struct MapDashboardView: View {
         !baiduAPIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    /// The base-map mode is deliberately absent: every provider applies a mode
+    /// change live through `updateUIView`, and rebuilding a native map view
+    /// instead would restart 百度's auth round and 高德's load watchdog.
     private var mapViewIdentity: String {
-        "\(mapSource.title)-\(amapStyle.title)-\(mapReloadToken)"
+        "\(mapSource.title)-\(mapReloadToken)"
     }
 
     @ViewBuilder
     private var mapSurface: some View {
-        if mapSource == .amap {
+        switch mapSource {
+        case .amap:
             // 高德 renders exclusively through the native 3D SDK, which needs an
             // iOS-platform Key bound to this Bundle ID.
             if hasAMapAPIKey {
                 LocationAMapSDKView(
-                    style: amapStyle,
+                    style: mapStyle,
                     coordinate: $repository.selectedCoordinate,
                     title: $repository.selectedTitle,
                     mapError: $mapError
@@ -92,17 +96,25 @@ struct MapDashboardView: View {
             } else {
                 mapKeyPlaceholder("未配置高德地图 iOS Key")
             }
-        } else {
+        case .baidu:
             // 百度 likewise renders through its native SDK and needs an iOS AK
             // whose 安全码 matches this Bundle ID.
             if hasBaiduAPIKey {
                 LocationBaiduSDKView(
+                    style: mapStyle,
                     coordinate: $repository.selectedCoordinate,
                     title: $repository.selectedTitle
                 )
             } else {
                 mapKeyPlaceholder("未配置百度地图 iOS AK")
             }
+        case .apple:
+            // MapKit is part of the system; there is no Key to configure.
+            LocationAppleMapView(
+                style: mapStyle,
+                coordinate: $repository.selectedCoordinate,
+                title: $repository.selectedTitle
+            )
         }
     }
 
@@ -151,20 +163,18 @@ struct MapDashboardView: View {
             }
 
             Picker("地图源", selection: $mapSource) {
-                Text("高德地图").tag(MapSource.amap)
-                Text("百度地图").tag(MapSource.baidu)
+                ForEach(MapSource.allCases) { source in
+                    Text(source.shortTitle).tag(source)
+                }
             }
             .pickerStyle(.segmented)
 
-            if mapSource == .amap {
-                Picker("\u{5730}\u{56FE}\u{6A21}\u{5F0F}", selection: $amapStyle) {
-                    ForEach(AMapMapStyle.allCases) { style in
-                        Text(style.title).tag(style)
-                    }
+            Picker("\u{5730}\u{56FE}\u{6A21}\u{5F0F}", selection: $mapStyle) {
+                ForEach(MapDisplayStyle.allCases) { style in
+                    Text(style.title).tag(style)
                 }
-                .pickerStyle(.segmented)
             }
-
+            .pickerStyle(.segmented)
 
             HStack(spacing: 8) {
                 TextField("纬度", text: $latitudeText)

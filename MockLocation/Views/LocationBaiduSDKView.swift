@@ -3,10 +3,25 @@ import Foundation
 import SwiftUI
 import UIKit
 
+private extension MapDisplayStyle {
+    /// `BMKMapType` defines only none/standard/satellite, so 混合 reuses the
+    /// satellite base map and is distinguished only by `showMapPoi` (see
+    /// `MapDisplayStyle`).
+    var baiduMapType: BMKMapType {
+        switch self {
+        case .standard:
+            return .standard
+        case .satellite, .hybrid:
+            return .satellite
+        }
+    }
+}
+
 /// 百度 renders through the native BaiduMapKit SDK. The SDK works in BD09LL
 /// coordinates, so every selection crossing this boundary goes through
 /// `ChinaCoordinateConverter` (the repository stores WGS-84).
 struct LocationBaiduSDKView: UIViewRepresentable {
+    let style: MapDisplayStyle
     @Binding var coordinate: GeoCoordinate
     @Binding var title: String
 
@@ -98,8 +113,19 @@ struct LocationBaiduSDKView: UIViewRepresentable {
             mapView.mapForceRefresh()
         }
 
+        func apply(style: MapDisplayStyle, to mapView: BMKMapView) {
+            mapView.mapType = style.baiduMapType
+            // 百度's own label layer. Off, 卫星 is bare imagery; on, the same
+            // imagery gains road and POI text, which is what 混合 means here.
+            mapView.showMapPoi = style.showsLabels
+        }
+
         func update(_ mapView: BMKMapView, centerOnSelection: Bool) {
-            guard registeredMapView === mapView, parent.coordinate.isValid else { return }
+            guard registeredMapView === mapView else { return }
+            // Applied before the coordinate guard: a mode switch must land even
+            // when the current selection is unusable.
+            apply(style: parent.style, to: mapView)
+            guard parent.coordinate.isValid else { return }
 
             let selectionChanged = displayedCoordinate != parent.coordinate
             // Selections made on the map keep the camera where the user left

@@ -5,39 +5,15 @@ import MAMapKit
 import SwiftUI
 import UIKit
 
-enum AMapMapStyle: CaseIterable, Hashable, Identifiable {
-    case standard
-    case satellite
-    case hybrid
-
-    var id: Self { self }
-
-    var title: String {
-        switch self {
-        case .standard:
-            return "\u{6807}\u{51C6}"
-        case .satellite:
-            return "\u{536B}\u{661F}"
-        case .hybrid:
-            return "\u{6DF7}\u{5408}"
-        }
-    }
-
-    fileprivate var nativeMapType: MAMapType {
+private extension MapDisplayStyle {
+    /// 高德 has no hybrid type, so 混合 reuses the satellite base map and is
+    /// distinguished only by `isShowsLabels` (see `MapDisplayStyle`).
+    var amapMapType: MAMapType {
         switch self {
         case .standard:
             return .standard
         case .satellite, .hybrid:
             return .satellite
-        }
-    }
-
-    fileprivate var showsLabels: Bool {
-        switch self {
-        case .standard, .hybrid:
-            return true
-        case .satellite:
-            return false
         }
     }
 }
@@ -92,7 +68,7 @@ final class AMapMapContainerView: UIView {
 }
 
 struct LocationAMapSDKView: UIViewRepresentable {
-    let style: AMapMapStyle
+    let style: MapDisplayStyle
     @Binding var coordinate: GeoCoordinate
     @Binding var title: String
     @Binding var mapError: String?
@@ -199,8 +175,8 @@ struct LocationAMapSDKView: UIViewRepresentable {
             updateSelection(on: mapView, centerOnSelection: false)
         }
 
-        func apply(style: AMapMapStyle, to mapView: MAMapView) {
-            mapView.mapType = style.nativeMapType
+        func apply(style: MapDisplayStyle, to mapView: MAMapView) {
+            mapView.mapType = style.amapMapType
             mapView.isShowsLabels = style.showsLabels
         }
 

@@ -8,6 +8,7 @@ Apple Maps share action, and control the system location-simulation queue.
 ## What is included
 
 - Map long-press selection, coordinate entry, and Apple Maps search
+- 高德 / 百度 / 苹果 map sources, each with standard, satellite, and hybrid modes
 - Start and stop controls backed by `CLSimulationManager`
 - Saved places, recent locations, and JSON persistence
 - Route waypoints with distance-based interpolation and configurable speed
@@ -39,14 +40,22 @@ changes any location state, so unsupported OS versions fail closed.
 
 ## Map rendering
 
-The 高德 tab renders exclusively through the native AMap 3D SDK. It requires an
-API Key whose platform is iOS and whose bound Bundle ID is exactly
-`com.personal.mocklocation`, entered under Settings > 高德地图. Tap the map to
+Three map sources are selectable, each with 标准 / 卫星 / 混合 modes. Tap the map to
 move the pin, or press and hold the pin to drag it.
 
-The 百度 tab renders through a built-in raster tile view that needs no API Key.
+- 高德 renders through the native AMap 3D SDK. It requires an API Key whose
+  platform is iOS and whose bound Bundle ID is exactly
+  `com.personal.mocklocation`, entered under Settings > 高德地图.
+- 百度 renders through the native BaiduMapKit SDK. It requires an AK created as
+  an iOS application whose 安全码 is the same Bundle ID, entered under
+  Settings > 百度地图.
+- 苹果 renders through MapKit and needs no key.
 
-The native SDK needs GPU access, which under an ad-hoc TrollStore signature
+Only MapKit has a native hybrid map type. On 高德 and 百度, 混合 is satellite
+imagery with the base map's label layer left on, and 卫星 is the same imagery
+with it switched off.
+
+The two native SDKs need GPU access, which under an ad-hoc TrollStore signature
 comes from `com.apple.security.exception.iokit-user-client-class` in the
 entitlements. Without it `MTLCreateSystemDefaultDevice()` returns nil and the
 base map stays blank while the 高德 logo still draws. Settings reports the
